@@ -54,9 +54,14 @@ func installCmd(args []string) error {
 	listen := fs.String("listen", os.Getenv("SOCAT_WEBUI_LISTEN"), "WebUI 监听地址（默认 0.0.0.0）")
 	port := fs.Int("port", config.DefaultPort, "WebUI 监听端口")
 	dbPath := fs.String("db", os.Getenv("SOCAT_WEBUI_DB"), "SQLite 数据文件路径（默认 /var/lib/socat-webui/proxies.db）")
+	basePath := fs.String("base-path", os.Getenv("SOCAT_WEBUI_BASE_PATH"), "WebUI 路径前缀（默认 /）")
 	password := fs.String("password", os.Getenv("SOCAT_WEBUI_PASSWORD"), "面板密码；缺省交互输入或首启自动生成")
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("解析 install 参数: %w", err)
+	}
+	prefix, err := config.NormalizeBasePath(*basePath)
+	if err != nil {
+		return err
 	}
 	if *listen == "" {
 		*listen = config.DefaultListen
@@ -74,6 +79,7 @@ func installCmd(args []string) error {
 		Listen:   *listen,
 		Port:     *port,
 		DBPath:   *dbPath,
+		BasePath: prefix,
 		Password: *password,
 	})
 }
@@ -83,7 +89,7 @@ func serve(args []string) error {
 	if err != nil {
 		return fmt.Errorf("解析配置: %w", err)
 	}
-	slog.Info("启动 socat-webui", "addr", cfg.ListenAddr(), "db", cfg.DBPath)
+	slog.Info("启动 socat-webui", "addr", cfg.ListenAddr(), "db", cfg.DBPath, "basePath", cfg.BasePath+"/")
 
 	st, err := store.Open(cfg.DBPath)
 	if err != nil {

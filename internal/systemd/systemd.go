@@ -6,5 +6,6 @@ type InstallOptions struct {
 	Listen   string
 	Port     int
 	DBPath   string
+	BasePath string
 	Password string // 明文密码，仅写哈希入库；空则服务首启自动生成（journalctl 查看）
 }

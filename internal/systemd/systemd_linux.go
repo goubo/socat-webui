@@ -28,7 +28,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart={{.BinPath}} serve --listen {{.Listen}} --port {{.Port}} --db {{.DBPath}}
+ExecStart={{.BinPath}} serve --listen {{.Listen}} --port {{.Port}} --db {{.DBPath}}{{if .BasePath}} --base-path {{.BasePath}}{{end}}
 Restart=on-failure
 RestartSec=2
 
@@ -134,11 +134,12 @@ func renderUnit(bin string, opts InstallOptions) (string, error) {
 	}
 	var buf bytes.Buffer
 	data := struct {
-		BinPath string
-		Listen  string
-		Port    int
-		DBPath  string
-	}{bin, opts.Listen, opts.Port, opts.DBPath}
+		BinPath  string
+		Listen   string
+		Port     int
+		DBPath   string
+		BasePath string
+	}{bin, opts.Listen, opts.Port, opts.DBPath, opts.BasePath}
 	if err := tpl.Execute(&buf, data); err != nil {
 		return "", fmt.Errorf("渲染 unit: %w", err)
 	}

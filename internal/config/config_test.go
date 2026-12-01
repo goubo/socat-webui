@@ -67,3 +67,28 @@ func TestInvalidEnvPort(t *testing.T) {
 		t.Fatal("非法环境变量端口应报错")
 	}
 }
+
+func TestParseBasePath(t *testing.T) {
+	t.Setenv("SOCAT_WEBUI_BASE_PATH", "/tools/socat/")
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "使用环境变量", want: "/tools/socat"},
+		{name: "命令行覆盖", args: []string{"--base-path", "/socat"}, want: "/socat"},
+		{name: "恢复根路径", args: []string{"--base-path", "/"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := Parse(tc.args)
+			if err != nil || cfg.BasePath != tc.want {
+				t.Fatalf("BasePath = %q, err = %v, want %q", cfg.BasePath, err, tc.want)
+			}
+		})
+	}
+	for _, value := range []string{"socat", "//host/path", "/socat//", "/socat/../admin", "/socat?x=1", "/:id", "/socat%2Fother"} {
+		if _, err := Parse([]string{"--base-path", value}); err == nil {
+			t.Errorf("非法前缀 %q 应被拒绝", value)
+		}
+	}
+}

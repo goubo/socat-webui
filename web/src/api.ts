@@ -33,7 +33,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   let resp: Response
   try {
-    resp = await fetch(`/api${path}`, {
+    resp = await fetch(new URL(`api${path}`, document.baseURI), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

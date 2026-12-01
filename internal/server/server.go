@@ -18,7 +18,7 @@ func New(cfg config.Config, mgr *proxy.Manager, auth *AuthService) *gin.Engine {
 	_ = r.SetTrustedProxies(nil)
 	r.Use(gin.Recovery())
 
-	api := r.Group("/api")
+	api := r.Group(cfg.BasePath + "/api")
 	api.Use(limitRequestBody(maxAPIRequestBodyBytes))
 	api.POST("/auth/login", handleLogin(auth))
 	api.GET("/version", handleVersion())
@@ -35,7 +35,7 @@ func New(cfg config.Config, mgr *proxy.Manager, auth *AuthService) *gin.Engine {
 	protected.POST("/proxies/:id/disable", handleDisableProxy(mgr))
 	protected.DELETE("/proxies/:id", handleDeleteProxy(mgr))
 
-	mountSPA(r)
+	mountSPA(r, cfg.BasePath)
 	return r
 }
 

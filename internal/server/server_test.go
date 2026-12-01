@@ -178,6 +178,35 @@ func TestVersionDoesNotRequireAuthentication(t *testing.T) {
 	}
 }
 
+func TestBasePathRouting(t *testing.T) {
+	const prefix = "/tools/socat"
+	_, auth, cleanup := newHandlerForTest(t)
+	defer cleanup()
+	r := New(config.Config{BasePath: prefix}, nil, auth)
+
+	for _, tc := range []struct {
+		path     string
+		status   int
+		location string
+	}{
+		{path: prefix + "?view=all", status: http.StatusPermanentRedirect, location: prefix + "/?view=all"},
+		{path: prefix + "/api/version", status: http.StatusOK},
+		{path: prefix + "/api/health", status: http.StatusUnauthorized},
+		{path: prefix + "/api/missing", status: http.StatusNotFound},
+		{path: "/", status: http.StatusNotFound},
+		{path: "/api/version", status: http.StatusNotFound},
+		{path: prefix + "-other/", status: http.StatusNotFound},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			if rec.Code != tc.status || rec.Header().Get("Location") != tc.location {
+				t.Fatalf("status = %d, Location = %q, want %d and %q", rec.Code, rec.Header().Get("Location"), tc.status, tc.location)
+			}
+		})
+	}
+}
+
 func loginOK(t *testing.T, baseURL, password string) string {
 	t.Helper()
 	body, _ := json.Marshal(map[string]string{"password": password})

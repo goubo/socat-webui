@@ -17,6 +17,7 @@
 
 - 单二进制交付：`go:embed` 嵌入 Vue 3 前端，`CGO_ENABLED=0` 静态编译，支持 `linux/amd64` 与 `linux/arm64`
 - systemd 自注册：`install` / `uninstall` 子命令完成注册、开机自启与卸载
+- 二级路径部署：可用 `--base-path` 将页面、静态资源和 API 一起挂到 `/socat/` 等路径，便于通过 NGINX 与其他站点共用域名
 - 代理管理：新增（前置检查）、列表、详情（进程 PID / 重启次数 / 事件时间线）、修改、停用/启用、删除
 - IPv6 与协议转换：本地监听可选 IPv4 / IPv6 / 双栈；远端支持 IPv6 地址（自动识别）与强制解析协议族，可组合出 v4→v6、v6→v4 的转换转发
 - 实际状态管理：状态来自真实进程；异常退出按 1s/5s/30s 退避自动重启，连续 3 次失败标记 failed，稳定运行后计数清零
@@ -140,6 +141,36 @@ sudo systemctl start socat-webui
 
 首次启动若未设置密码，将在标准输出打印一次性初始密码。
 
+### 通过 NGINX 挂到二级路径
+
+默认从 `/` 访问。要通过同机 NGINX 暴露为 `https://example.com/socat/`，使用 `--base-path /socat` 启动服务。
+
+```bash
+./socat-webui serve --listen 127.0.0.1 --base-path /socat
+```
+
+全新安装 systemd 服务时，`install` 也接受 `--listen 127.0.0.1 --base-path /socat`。已有服务升级后，可以用 `sudo systemctl edit socat-webui` 添加以下配置，再重启 `socat-webui` 服务。若启动命令已显式设置 `--base-path`，以命令行参数为准。
+
+```ini
+[Service]
+Environment=SOCAT_WEBUI_BASE_PATH=/socat
+```
+
+在站点已有的 `server` 块内加入以下配置。`proxy_pass` 使用不带尾斜杠的上游地址，以保留转发请求中的 `/socat/` 前缀。
+
+```nginx
+location = /socat {
+    return 308 /socat/$is_args$args;
+}
+
+location ^~ /socat/ {
+    proxy_pass http://127.0.0.1:15200;
+    proxy_set_header Host $host;
+}
+```
+
+重载 NGINX 后，打开 `https://example.com/socat/`，或请求 `https://example.com/socat/api/version` 检查转发是否生效。
+
 ## 使用说明
 
 1. 浏览器打开面板，输入密码登录（token 24 小时有效，过期自动跳回登录页）
@@ -164,12 +195,13 @@ sudo systemctl start socat-webui
 | `--listen` | `SOCAT_WEBUI_LISTEN` | `0.0.0.0` | WebUI 监听地址 |
 | `--port` | `SOCAT_WEBUI_PORT` | `15200` | WebUI 监听端口 |
 | `--db` | `SOCAT_WEBUI_DB` | serve：当前目录 / install：`/var/lib/socat-webui/proxies.db` | SQLite 数据文件 |
+| `--base-path` | `SOCAT_WEBUI_BASE_PATH` | `/` | WebUI 与 API 的访问前缀，例如 `/socat` |
 | `--socat-path` | `SOCAT_WEBUI_SOCAT` | 查 PATH | socat 可执行文件路径 |
 | `--password`（仅 install） | `SOCAT_WEBUI_PASSWORD` | 交互输入或首启自动生成 | 面板密码（只存 bcrypt 哈希） |
 
 ### REST API
 
-所有接口在 `/api` 前缀下，除登录和版本查询外均需 `Authorization: Bearer <token>`：
+以下是根路径部署时的 API 地址。设置 `--base-path /socat` 后，每个地址都加上 `/socat`，例如 `/socat/api/version`。除登录和版本查询外均需 `Authorization: Bearer <token>`。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
